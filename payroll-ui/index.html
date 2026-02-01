@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Payroll Management System</title>
+<style>
+body{ font-family: Arial,sans-serif; background:#f4f6f8; }
+.container{ width:850px; margin:30px auto; background:#fff; padding:20px; border-radius:6px; }
+h2{ color:#2c6bed; }
+.section{ background:#fafafa; padding:15px; margin-bottom:20px; border-radius:6px; }
+.row{ display:flex; gap:15px; margin-bottom:10px; }
+input, select{ width:100%; padding:8px; }
+button{ padding:8px 15px; background:#2c6bed; color:#fff; border:none; border-radius:4px; cursor:pointer; }
+.secondary{ background:#6c757d; } .success{ background:#28a745; } .status{ font-weight:bold; color:green; }
+</style>
+</head>
+<body>
+<div class="container">
+<h2>Payroll Management System</h2>
+
+<!-- Employee Details -->
+<div class="section">
+<h3>Employee Details</h3>
+<div class="row">
+<input type="text" id="empName" placeholder="Employee Name">
+<input type="text" id="empId" placeholder="Employee ID">
+</div>
+<button onclick="newEmployee()">New Employee</button>
+<button onclick="saveEmployee()">Save Employee</button>
+<p id="empStatus" class="status">No employee saved yet.</p>
+
+<h4>View Old Employees</h4>
+<select id="oldEmployees" onchange="loadOldEmployee()">
+<option value="">-- Select Employee --</option>
+</select>
+</div>
+
+<!-- Salary Structure -->
+<div class="section">
+<h3>Salary Structure</h3>
+<div class="row">
+<input type="number" id="basic" placeholder="Basic Salary">
+<input type="number" id="allowance" placeholder="Allowance">
+</div>
+<div class="row">
+<input type="number" id="pf" placeholder="PF">
+<input type="number" id="tax" placeholder="Tax">
+</div>
+<button onclick="calculateSalary()">Calculate Salary</button>
+<p>Gross: ₹ <span id="gross">0</span></p>
+<p>Deductions: ₹ <span id="deduction">0</span></p>
+<p>Net: ₹ <span id="net">0</span></p>
+</div>
+
+<!-- Attendance -->
+<div class="section">
+<h3>Attendance</h3>
+<div class="row">
+<input type="number" id="totalDays" placeholder="Total Working Days">
+<input type="number" id="presentDays" placeholder="Days Present">
+</div>
+<button onclick="calculateAttendance()">Calculate Attendance</button>
+<p>Per Day: ₹ <span id="perday">0</span></p>
+<p>Payable: ₹ <span id="payable">0</span></p>
+</div>
+
+<!-- Payroll -->
+<div class="section">
+<h3>Payroll</h3>
+<p>Employee: <span id="pEmp"></span></p>
+<p>Gross: ₹ <span id="pgross">0</span></p>
+<p>Deductions: ₹ <span id="pdeduction">0</span></p>
+<p>Net: ₹ <span id="pnet">0</span></p>
+<p>Status: <span id="status">Not Processed</span></p>
+<button class="secondary" onclick="runPayroll()">Run Payroll</button>
+<button class="success" onclick="approvePayroll()">Approve Payroll</button>
+</div>
+
+<!-- Payslip -->
+<div class="section">
+<h3>Payslip</h3>
+<p>Employee Name: <span id="psEmp"></span></p>
+<p>Employee ID: <span id="psId"></span></p>
+<p>Attendance: <span id="psPresent">0</span> / <span id="psTotal">0</span></p>
+<p>Gross: ₹ <span id="psGross">0</span></p>
+<p>Deductions: ₹ <span id="psDeduction">0</span></p>
+<p>Net: ₹ <span id="psNet">0</span></p>
+<button class="success" onclick="downloadPDF()">Download Payslip (PDF)</button>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+let employees=[]; // store all employee records
+let monthlyGross=0, perDay=0, payable=0, deduction=0, net=0;
+
+function calculateSalary(){
+    let basic=Number(document.getElementById("basic").value);
+    let allowance=Number(document.getElementById("allowance").value);
+    let pf=Number(document.getElementById("pf").value);
+    let tax=Number(document.getElementById("tax").value);
+    monthlyGross=basic+allowance;
+    deduction=pf+tax;
+    net=monthlyGross-deduction;
+    document.getElementById("gross").innerText=monthlyGross.toFixed(2);
+    document.getElementById("deduction").innerText=deduction.toFixed(2);
+    document.getElementById("net").innerText=net.toFixed(2);
+}
+
+function calculateAttendance(){
+    let totalDays=Number(document.getElementById("totalDays").value);
+    let presentDays=Number(document.getElementById("presentDays").value);
+    perDay=monthlyGross/totalDays;
+    payable=perDay*presentDays;
+    net=payable-deduction;
+    document.getElementById("perday").innerText=perDay.toFixed(2);
+    document.getElementById("payable").innerText=payable.toFixed(2);
+}
+
+function runPayroll(){
+    let name=document.getElementById("empName").value;
+    document.getElementById("pEmp").innerText=name;
+    document.getElementById("pgross").innerText=payable.toFixed(2);
+    document.getElementById("pdeduction").innerText=deduction.toFixed(2);
+    document.getElementById("pnet").innerText=net.toFixed(2);
+    document.getElementById("status").innerText="Processed";
+
+    document.getElementById("psEmp").innerText=name;
+    document.getElementById("psId").innerText=document.getElementById("empId").value;
+    document.getElementById("psGross").innerText=payable.toFixed(2);
+    document.getElementById("psDeduction").innerText=deduction.toFixed(2);
+    document.getElementById("psNet").innerText=net.toFixed(2);
+    document.getElementById("psPresent").innerText=document.getElementById("presentDays").value;
+    document.getElementById("psTotal").innerText=document.getElementById("totalDays").value;
+}
+
+function approvePayroll(){ document.getElementById("status").innerText="Approved"; }
+
+function downloadPDF(){
+    const { jsPDF }=window.jspdf;
+    const doc=new jsPDF();
+    let name=document.getElementById("empName").value;
+    let id=document.getElementById("empId").value;
+    doc.setFontSize(14); doc.text("PAYSLIP",85,20);
+    doc.setFontSize(11); doc.text("Payroll Management System",60,30);
+    doc.line(20,35,190,35);
+    doc.text("Employee Name : "+name,20,45);
+    doc.text("Employee ID   : "+id,20,55);
+    doc.text("Attendance    : "+document.getElementById("presentDays").value+" / "+document.getElementById("totalDays").value,20,65);
+    doc.line(20,70,190,70);
+    doc.text("Gross Salary  : Rs. "+payable.toFixed(2),20,80);
+    doc.text("Deductions    : Rs. "+deduction.toFixed(2),20,90);
+    doc.text("Net Pay       : Rs. "+net.toFixed(2),20,100);
+    doc.line(20,110,190,110);
+    doc.text("Status        : "+document.getElementById("status").innerText,20,120);
+    doc.save("Payslip_"+name+".pdf");
+}
+
+function saveEmployee(){
+    let record={
+        name: document.getElementById("empName").value,
+        id: document.getElementById("empId").value,
+        basic: Number(document.getElementById("basic").value),
+        allowance: Number(document.getElementById("allowance").value),
+        pf: Number(document.getElementById("pf").value),
+        tax: Number(document.getElementById("tax").value),
+        totalDays: Number(document.getElementById("totalDays").value),
+        presentDays: Number(document.getElementById("presentDays").value),
+    };
+    record.monthlyGross=record.basic+record.allowance;
+    record.deduction=record.pf+record.tax;
+    record.net=record.monthlyGross-record.deduction;
+    record.perDay=record.monthlyGross/record.totalDays;
+    record.payable=record.perDay*record.presentDays;
+
+    let index=employees.findIndex(e=>e.id===record.id);
+    if(index>=0){ employees[index]=record; } else { employees.push(record); }
+
+    document.getElementById("empStatus").innerText="Employee saved successfully!";
+    document.getElementById("empStatus").style.color="green";
+
+    updateDropdown();
+    loadOldEmployeeByRecord(record);
+}
+
+function updateDropdown(){
+    let select=document.getElementById("oldEmployees");
+    select.innerHTML='<option value="">-- Select Employee --</option>';
+    employees.forEach(emp=>{ select.innerHTML+=`<option value="${emp.id}">${emp.name} (${emp.id})</option>`; });
+}
+
+function loadOldEmployee(){
+    let id=document.getElementById("oldEmployees").value;
+    if(!id) return;
+    let emp=employees.find(e=>e.id===id);
+    if(emp) loadOldEmployeeByRecord(emp);
+}
+
+function loadOldEmployeeByRecord(emp){
+    document.getElementById("empName").value=emp.name;
+    document.getElementById("empId").value=emp.id;
+    document.getElementById("basic").value=emp.basic;
+    document.getElementById("allowance").value=emp.allowance;
+    document.getElementById("pf").value=emp.pf;
+    document.getElementById("tax").value=emp.tax;
+    document.getElementById("totalDays").value=emp.totalDays;
+    document.getElementById("presentDays").value=emp.presentDays;
+
+    monthlyGross=emp.monthlyGross; deduction=emp.deduction; net=emp.net;
+    perDay=emp.perDay; payable=emp.payable;
+
+    document.getElementById("gross").innerText=monthlyGross.toFixed(2);
+    document.getElementById("deduction").innerText=deduction.toFixed(2);
+    document.getElementById("net").innerText=net.toFixed(2);
+    document.getElementById("perday").innerText=perDay.toFixed(2);
+    document.getElementById("payable").innerText=payable.toFixed(2);
+
+    document.getElementById("pEmp").innerText=emp.name;
+    document.getElementById("pgross").innerText=payable.toFixed(2);
+    document.getElementById("pdeduction").innerText=deduction.toFixed(2);
+    document.getElementById("pnet").innerText=net.toFixed(2);
+    document.getElementById("status").innerText="Processed";
+
+    document.getElementById("psEmp").innerText=emp.name;
+    document.getElementById("psId").innerText=emp.id;
+    document.getElementById("psGross").innerText=payable.toFixed(2);
+    document.getElementById("psDeduction").innerText=deduction.toFixed(2);
+    document.getElementById("psNet").innerText=net.toFixed(2);
+    document.getElementById("psPresent").innerText=emp.presentDays;
+    document.getElementById("psTotal").innerText=emp.totalDays;
+}
+
+/* NEW EMPLOYEE BUTTON */
+function newEmployee(){
+    document.getElementById("empName").value="";
+    document.getElementById("empId").value="";
+    document.getElementById("basic").value="";
+    document.getElementById("allowance").value="";
+    document.getElementById("pf").value="";
+    document.getElementById("tax").value="";
+    document.getElementById("totalDays").value="";
+    document.getElementById("presentDays").value="";
+    document.getElementById("gross").innerText="0";
+    document.getElementById("deduction").innerText="0";
+    document.getElementById("net").innerText="0";
+    document.getElementById("perday").innerText="0";
+    document.getElementById("payable").innerText="0";
+    document.getElementById("pEmp").innerText="";
+    document.getElementById("pgross").innerText="0";
+    document.getElementById("pdeduction").innerText="0";
+    document.getElementById("pnet").innerText="0";
+    document.getElementById("status").innerText="Not Processed";
+    document.getElementById("psEmp").innerText="";
+    document.getElementById("psId").innerText="";
+    document.getElementById("psGross").innerText="0";
+    document.getElementById("psDeduction").innerText="0";
+    document.getElementById("psNet").innerText="0";
+    document.getElementById("psPresent").innerText="0";
+    document.getElementById("psTotal").innerText="0";
+    document.getElementById("empStatus").innerText="Creating new employee...";
+    document.getElementById("empStatus").style.color="blue";
+}
+</script>
+</body>
+</html>
